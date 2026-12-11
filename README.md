@@ -48,7 +48,7 @@ flowchart LR
 Núcleo 100% stdlib — funciona sem instalar nada além de Python ≥ 3.10:
 
 ```bash
-git clone https://github.com/seu-usuario/linux-game-perf
+git clone https://github.com/Diogoprogramador/linux-game-perf
 cd linux-game-perf
 PYTHONPATH=src python3 -m linux_game_perf --help
 ```
