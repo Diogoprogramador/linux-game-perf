@@ -1,0 +1,6 @@
+[
+  {"appId": 1245620, "rating": "Gold", "protonVersion": "GE-Proton8-26", "gpuDriver": "nvidia 560.35", "os": "Arch Linux", "specs": {"cpu": "AMD Ryzen 7 7800X3D 8-Core", "gpu": "NVIDIA GeForce RTX 4070", "ram": "32 GB"}},
+  {"appId": 1245620, "rating": "Silver", "protonVersion": "Proton 9.0", "gpuDriver": "mesa 24.1", "os": "Ubuntu", "specs": {"cpu": "Intel Core i5-10400", "gpu": "AMD Radeon RX 6600", "ram": "16 GB"}},
+  {"appId": 730, "rating": "Platinum", "protonVersion": "Proton 9.0", "gpuDriver": "mesa 24.1", "os": "Arch Linux", "specs": {"cpu": "AMD Ryzen 5 5600", "gpu": "AMD Radeon RX 6700 XT", "ram": "16 GB"}},
+  {"appId": 730, "rating": "Bronze", "protonVersion": "Proton 7.0", "gpuDriver": "nvidia 515", "os": "Fedora", "specs": {"cpu": "Intel Core i3-10100", "gpu": "Intel UHD Graphics 630", "ram": "8 GB"}}
+]
