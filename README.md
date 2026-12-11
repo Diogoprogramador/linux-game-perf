@@ -34,7 +34,7 @@ flowchart LR
 | `src/linux_game_perf/dataset.py` | Linhas de treino deduplicadas e **split agrupado por appid** (anti-vazamento). |
 | `src/linux_game_perf/model.py` | RandomForest (sklearn) ou heurística linear interpretável. Prevê o rank de compatibilidade; FPS é estimativa transparente calibrada por `gpu_score × tier`. |
 | `src/linux_game_perf/recommend.py` | Proton sugerido, launch options, variáveis de ambiente por vendor (NVIDIA/AMD), preset gráfico, notas e riscos. |
-| `src/linux_game_perf/telemetry.py` | Snapshot ao vivo (psutil opcional, senão `/proc` + loadavg) e parser de CSV do MangoHud com aliases de coluna; resumo com FPS médio e 1% low. |
+| `src/linux_game_perf/telemetry.py` | Snapshot ao vivo (psutil opcional, senão `/proc` + loadavg; GPU% / VRAM via sysfs do amdgpu ou `nvidia-smi`) e parser de CSV do MangoHud com aliases de coluna; resumo com FPS médio e 1% low. FPS só existe no log do MangoHud durante o jogo — fora dele o campo fica `null` de propósito. |
 | `src/linux_game_perf/cli.py` / `api.py` | CLI (`recommend/collect/train/telemetry/serve`) e API FastAPI (`/health`, `/hardware`, `/games/{id}/summary`, `/predict`, `/telemetry/summary`). |
 
 ## Anti-vazamento (o detalhe que separa ML sério de notebook)
@@ -130,6 +130,9 @@ curl -X POST localhost:8000/predict -H 'Content-Type: application/json' \
 ## Testes
 
 ```bash
+# Com todas as dependências (API testada de verdade, sem skips):
+.venv/bin/python -m unittest discover -s tests -v
+# Com o python do sistema (sem fastapi/sklearn/psutil): os testes da API são pulados.
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 

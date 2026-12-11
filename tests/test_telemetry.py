@@ -1,8 +1,12 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from linux_game_perf.telemetry import (
     TelemetrySample,
     parse_mangohud_log,
+    parse_nvidia_smi_csv,
+    read_amd_gpu,
     snapshot,
     summarize_samples,
 )
@@ -38,6 +42,26 @@ class TestSnapshot(unittest.TestCase):
         self.assertIsInstance(s, TelemetrySample)
         self.assertGreaterEqual(s.cpu_pct, 0.0)
         self.assertGreaterEqual(s.ram_used_gb, 0.0)
+
+
+class TestGpuUtilizationSources(unittest.TestCase):
+    def test_read_amd_gpu_from_sysfs(self):
+        with tempfile.TemporaryDirectory() as d:
+            device = Path(d) / "card1" / "device"
+            device.mkdir(parents=True)
+            (device / "gpu_busy_percent").write_text("87\n", encoding="utf-8")
+            (device / "mem_info_vram_used").write_text(str(8 * 1024**3), encoding="utf-8")
+            gpu_pct, vram_gb = read_amd_gpu(d)
+        self.assertEqual(gpu_pct, 87.0)
+        self.assertEqual(vram_gb, 8.0)
+
+    def test_read_amd_gpu_missing_root(self):
+        self.assertEqual(read_amd_gpu("/caminho/que/nao/existe"), (None, None))
+
+    def test_parse_nvidia_smi_csv(self):
+        self.assertEqual(parse_nvidia_smi_csv("42, 2048\n"), (42.0, 2.0))
+        self.assertEqual(parse_nvidia_smi_csv(""), (None, None))
+        self.assertEqual(parse_nvidia_smi_csv("lixo"), (None, None))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,8 @@ from __future__ import annotations
 import csv
 import io
 import os
+import shutil
+import subprocess
 import time
 from dataclasses import dataclass
 
@@ -72,10 +74,74 @@ def _thermal_cpu_temp() -> float | None:
     return None
 
 
+def _read_text(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            return fh.read().strip()
+    except OSError:
+        return None
+
+
+def _to_float_or_none(text) -> float | None:
+    try:
+        return float(str(text).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def read_amd_gpu(drm_root: str = "/sys/class/drm") -> tuple[float | None, float | None]:
+    """(busy %, VRAM usada GB) via sysfs do amdgpu; (None, None) sem AMD."""
+    try:
+        entries = sorted(os.listdir(drm_root))
+    except OSError:
+        return None, None
+    for entry in entries:
+        if not entry.startswith("card") or "-" in entry:
+            continue
+        device = os.path.join(drm_root, entry, "device")
+        gpu_pct = _to_float_or_none(_read_text(os.path.join(device, "gpu_busy_percent")))
+        vram_bytes = _to_float_or_none(_read_text(os.path.join(device, "mem_info_vram_used")))
+        if gpu_pct is not None:
+            vram_gb = round(vram_bytes / (1024**3), 2) if vram_bytes is not None else None
+            return gpu_pct, vram_gb
+    return None, None
+
+
+def parse_nvidia_smi_csv(text: str) -> tuple[float | None, float | None]:
+    """Parseia 'utilization.gpu,memory.used' (MiB) do nvidia-smi."""
+    for line in (text or "").splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) >= 2:
+            util = _to_float_or_none(parts[0])
+            mem_mib = _to_float_or_none(parts[1])
+            if util is not None:
+                vram_gb = round(mem_mib / 1024, 2) if mem_mib is not None else None
+                return util, vram_gb
+    return None, None
+
+
+def read_gpu_utilization() -> tuple[float | None, float | None]:
+    """Utilização/VRAM da GPU: sysfs AMD primeiro, nvidia-smi como reserva."""
+    gpu_pct, vram_gb = read_amd_gpu()
+    if gpu_pct is not None:
+        return gpu_pct, vram_gb
+    if shutil.which("nvidia-smi"):
+        try:
+            out = subprocess.run(
+                ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used",
+                 "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=3)
+            return parse_nvidia_smi_csv(out.stdout or "")
+        except Exception:
+            return None, None
+    return gpu_pct, vram_gb
+
+
 def snapshot() -> TelemetrySample:
     """Foto instantânea. Usa psutil se disponível; senão /proc + loadavg."""
     cpu_pct = 0.0
     gpu_pct = None
+    vram_used_gb = None
     cpu_temp = None
     gpu_temp = None
     ram_used, ram_pct = _meminfo()
@@ -106,9 +172,16 @@ def snapshot() -> TelemetrySample:
         pass
     if cpu_temp is None:
         cpu_temp = _thermal_cpu_temp()
+    if gpu_pct is None or vram_used_gb is None:
+        gpu_util, gpu_vram = read_gpu_utilization()
+        if gpu_pct is None:
+            gpu_pct = gpu_util
+        if vram_used_gb is None:
+            vram_used_gb = gpu_vram
     return TelemetrySample(
         cpu_pct=cpu_pct, ram_pct=ram_pct, ram_used_gb=ram_used,
-        gpu_pct=gpu_pct, cpu_temp_c=cpu_temp, gpu_temp_c=gpu_temp,
+        gpu_pct=gpu_pct, vram_used_gb=vram_used_gb,
+        cpu_temp_c=cpu_temp, gpu_temp_c=gpu_temp,
     )
 
 
